@@ -69,6 +69,13 @@ public abstract class ServiceTestBase : DatabaseTestBase
     protected long CreatePending(string amount = "300.00", string participant = "p-cb-001", string fund = "f-cb-housing") =>
         As("cw-cb-1").CreateRequest(new CreateRequestInput(participant, fund, "Rent", amount)).Request.Id;
 
+    protected long CreateApproved(string amount = "300.00")
+    {
+        var id = CreatePending(amount);
+        As("pm-cb-1").Approve(id);
+        return id;
+    }
+
     protected FundSummary Fund(string fundId = "f-cb-housing") => As("fin-cb-1").GetFundingSummaries(fundId).Single();
 
     protected RequestView Request(long id) => As("fin-cb-1").GetRequest(id);

@@ -271,6 +271,69 @@ public sealed class AssistanceService(Database db, string? staffId, TimeProvider
         new(LoadRequest(connection, tx, caller, request.Id).ToView(),
             LoadFund(connection, tx, caller, request.FundId));
 
+    // ---------------------------------------------------------------- pay
+
+    public PaymentResult RecordPayment(long requestId)
+    {
+        var caller = RequireRole(Role.Finance);
+
+        using var connection = db.Open();
+        using var tx = connection.BeginTransaction();
+
+        var request = LoadRequest(connection, tx, caller, requestId);
+        if (request.Status == "Paid")
+        {
+            throw new AppException(ErrorCodes.AlreadyPaid, "This request has already been paid.");
+        }
+
+        if (request.Status != "Approved")
+        {
+            throw new AppException(ErrorCodes.InvalidTransition,
+                $"Only Approved requests can be paid. Current status: {request.Status}.");
+        }
+
+        // The fund may be inactive by now: money promised earlier can still be paid (BR-04).
+        var statusChanged = Execute(connection, tx, """
+            UPDATE AssistanceRequests SET Status = 'Paid'
+            WHERE Id = @id AND NonprofitId = @np AND Status = 'Approved'
+            """,
+            ("@id", requestId), ("@np", caller.NonprofitId));
+
+        // Move the amount from committed to paid. Available does not change (FR-05).
+        var moved = Execute(connection, tx, """
+            UPDATE Funds
+            SET CommittedCents = CommittedCents - @amount,
+                PaidCents      = PaidCents + @amount
+            WHERE Id = @fund AND NonprofitId = @np AND CommittedCents >= @amount
+            """,
+            ("@amount", request.AmountCents), ("@fund", request.FundId), ("@np", caller.NonprofitId));
+
+        if (statusChanged != 1 || moved != 1)
+        {
+            throw new AppException(ErrorCodes.Internal, "The payment could not be recorded consistently.");
+        }
+
+        // Payments.RequestId is UNIQUE, so a second payment row is impossible even if a check above failed.
+        Execute(connection, tx, """
+            INSERT INTO Payments (RequestId, NonprofitId, AmountCents, Reference, PaidBy, PaidAt)
+            VALUES (@id, @np, @amount, @reference, @staff, @now)
+            """,
+            ("@id", requestId), ("@np", caller.NonprofitId), ("@amount", request.AmountCents),
+            ("@reference", $"SIM-{requestId:D6}"), ("@staff", caller.StaffId), ("@now", Now()));
+
+        var payment = Query(connection, tx, """
+            SELECT Id, RequestId, AmountCents, Reference, PaidBy, PaidAt
+            FROM Payments WHERE RequestId = @id AND NonprofitId = @np
+            """,
+            reader => new PaymentView(reader.GetInt64(0), reader.GetInt64(1), Money.Format(reader.GetInt64(2)),
+                                      reader.GetString(3), reader.GetString(4), reader.GetString(5)),
+            ("@id", requestId), ("@np", caller.NonprofitId)).Single();
+
+        var after = LoadDecision(connection, tx, caller, request);
+        tx.Commit();
+        return new PaymentResult(after.Request, payment, after.Fund);
+    }
+
     // ---------------------------------------------------------------- identity and permissions
 
     /// <summary>Looks up who is calling. Runs on every call; nothing from tool input is used.</summary>

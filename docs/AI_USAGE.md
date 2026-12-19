@@ -10,7 +10,7 @@
 - **Prompt (excerpt):** "agree with all decisions, use your inactive fund fix"
 - **AI suggestion:** Claude's draft left this case undefined, and its draft code returned a misleading `INSUFFICIENT_FUNDS`. In review, Claude Code flagged the gap and proposed `VALIDATION_ERROR`.
 - **What I did:** I decided that inactive funds must block approvals with `VALIDATION_ERROR`, and made it an explicit rule in the specification.
-- **Independent evidence:** TODO: add the test name once it exists and passes.
+- **Independent evidence:** `ApproveRejectTests.InactiveFund_BlocksApproval_ButNotRejection` passes, and failed when Claude Code temporarily removed the check.
 
 ## 2. Implementation planning or coding: blocking duplicate requests
 

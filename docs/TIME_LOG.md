@@ -10,6 +10,7 @@
 | 2026-12-19 | Step 4: identity and reads (slice 3) | 22:34 | 22:40 | 6 |
 | 2026-12-19 | Step 4: create requests (slice 4) | 22:42 | 22:52 | 10 |
 | 2026-12-19 | Step 4: approve and reject (slice 5) | 22:52 | 22:59 | 7 |
+| 2026-12-19 | Step 4: record payments (slice 6) | 23:01 | 23:10 | 9 |
 
 **Total active time:** TODO
 
