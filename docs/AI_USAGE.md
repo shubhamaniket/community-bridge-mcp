@@ -2,7 +2,7 @@
 
 **Tools:** Claude (chat) and Claude Code.
 
-**How AI was used overall:** Claude drafted a build guide containing the specification, implementation and tests. I am working through it step by step with Claude Code, which explains each step and checks the result. TODO: finalise at the end.
+**How AI was used overall:** Claude drafted a build guide with the specification, code and tests. I then worked through it in small slices with Claude Code, which wrote most of the final code, tests and documents, and checked them by breaking safeguards on purpose to confirm that tests failed. I made the business decisions, reviewed each slice before committing it, and tried the finished server in MCP Inspector and Claude Desktop.
 
 ## 1. Requirements analysis and specification: approving against an inactive fund
 

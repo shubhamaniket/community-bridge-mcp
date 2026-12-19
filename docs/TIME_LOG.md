@@ -13,7 +13,8 @@
 | 2026-12-19 | Step 4: record payments (slice 6) | 23:01 | 23:10 | 9 |
 | 2026-12-19 | Step 5: MCP server, tools and end-to-end tests (slice 7) | 23:15 | 23:28 | 13 |
 | 2026-12-19 | Step 7: demo client (slice 8) | 23:35 | 23:54 | 19 |
+| 2026-12-19 | Steps 8 and 9: documentation and final checks (slice 9) | 23:57 | 00:02 | 5 |
 
-**Total active time:** TODO
+**Total active time:** 3 h 6 min
 
 **Note:** These times include reading and reviewing the AI-drafted specification and code, not only writing it. I took the time to understand each task and its code before accepting a solution, so the total may exceed the 3-hour guideline.
