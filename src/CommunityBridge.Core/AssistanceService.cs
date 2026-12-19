@@ -7,9 +7,15 @@ namespace CommunityBridge.Core;
 /// All business rules: identity, permissions, request states and fund balances.
 /// Knows nothing about MCP, so it can be tested directly.
 /// </summary>
-public sealed class AssistanceService(Database db, string? staffId)
+public sealed class AssistanceService(Database db, string? staffId, TimeProvider? clock = null)
 {
+    public static readonly IReadOnlyList<string> Purposes = ["Rent", "Utilities", "Transportation", "Other"];
     public static readonly IReadOnlyList<string> Statuses = ["Pending", "Approved", "Rejected", "Paid"];
+
+    private const int MaxNotesLength = 500;
+    private const int MaxKeyLength = 100;
+
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     // ---------------------------------------------------------------- reads
 
@@ -84,7 +90,98 @@ public sealed class AssistanceService(Database db, string? staffId)
             .ToList();
     }
 
-    // ---------------------------------------------------------------- identity
+    // ---------------------------------------------------------------- create
+
+    public CreateRequestResult CreateRequest(CreateRequestInput input)
+    {
+        var caller = RequireRole(Role.CaseWorker);
+
+        // Validate the input before touching any business data.
+        var participantId = RequiredText(input.ParticipantId, "participantId");
+        var fundId = RequiredText(input.FundId, "fundId");
+        var purpose = Purposes.FirstOrDefault(p => p.Equals(input.Purpose?.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? throw new AppException(ErrorCodes.Validation, $"purpose must be one of: {string.Join(", ", Purposes)}.");
+        var amountCents = Money.ParseRequestAmount(input.Amount);
+        var notes = OptionalText(input.Notes, "notes", MaxNotesLength);
+        var key = OptionalText(input.IdempotencyKey, "idempotencyKey", MaxKeyLength);
+
+        using var connection = db.Open();
+        // BeginTransaction() is BEGIN IMMEDIATE: it takes the write lock now, so the checks below
+        // and the insert cannot be interleaved with another writer.
+        using var tx = connection.BeginTransaction();
+
+        // 1. A retry with a known key returns the original request (IDEM-02).
+        if (key is not null)
+        {
+            var existing = Query(connection, tx,
+                RequestSelect + " WHERE NonprofitId = @np AND IdempotencyKey = @key",
+                ReadRequest, ("@np", caller.NonprofitId), ("@key", key)).SingleOrDefault();
+
+            if (existing is not null)
+            {
+                var sameDetails = existing.ParticipantId == participantId
+                                  && existing.FundId == fundId
+                                  && existing.Purpose == purpose
+                                  && existing.AmountCents == amountCents
+                                  && existing.Notes == notes;
+                return sameDetails
+                    ? new CreateRequestResult(existing.ToView(), Replayed: true)
+                    : throw new AppException(ErrorCodes.IdempotencyConflict,
+                        "This idempotencyKey was already used for a request with different details.");
+            }
+        }
+
+        // 2. The participant and fund must belong to the caller's nonprofit (SEC-03).
+        var participantExists = Scalar(connection, tx,
+            "SELECT 1 FROM Participants WHERE Id = @id AND NonprofitId = @np",
+            ("@id", participantId), ("@np", caller.NonprofitId)) is not null;
+        if (!participantExists)
+        {
+            throw new AppException(ErrorCodes.NotFound, $"Participant '{participantId}' was not found.");
+        }
+
+        // 3. The fund must be active (BR-04).
+        if (!LoadFund(connection, tx, caller, fundId).IsActive)
+        {
+            throw new AppException(ErrorCodes.Validation, $"Fund '{fundId}' is not active.");
+        }
+
+        // 4. One request per participant and purpose per UTC day, whichever fund it uses (BR-05).
+        var now = Now();
+        var duplicateId = Scalar(connection, tx, """
+            SELECT Id FROM AssistanceRequests
+            WHERE NonprofitId = @np AND ParticipantId = @participant AND Purpose = @purpose
+              AND substr(CreatedAt, 1, 10) = substr(@now, 1, 10)
+              AND Status <> 'Rejected'
+            """,
+            ("@np", caller.NonprofitId), ("@participant", participantId), ("@purpose", purpose), ("@now", now));
+        if (duplicateId is not null)
+        {
+            throw new AppException(ErrorCodes.DuplicateRequest,
+                $"Participant '{participantId}' already has a {purpose} request today (request {duplicateId}).");
+        }
+
+        // The nonprofit and creator come from the caller, never from the input (SEC-04).
+        Execute(connection, tx, """
+            INSERT INTO AssistanceRequests
+                (NonprofitId, ParticipantId, FundId, Purpose, AmountCents, Notes, Status,
+                 IdempotencyKey, CreatedBy, CreatedAt)
+            VALUES
+                (@np, @participant, @fund, @purpose, @amount, @notes, 'Pending',
+                 @key, @staff, @now)
+            """,
+            ("@np", caller.NonprofitId), ("@participant", participantId), ("@fund", fundId),
+            ("@purpose", purpose), ("@amount", amountCents), ("@notes", notes),
+            ("@key", key), ("@staff", caller.StaffId), ("@now", now));
+
+        var newId = Convert.ToInt64(Scalar(connection, tx, "SELECT last_insert_rowid()"));
+        var created = LoadRequest(connection, tx, caller, newId);
+
+        tx.Commit();
+        return new CreateRequestResult(created.ToView(), Replayed: false);
+    }
+
+    // ---------------------------------------------------------------- identity and permissions
 
     /// <summary>Looks up who is calling. Runs on every call; nothing from tool input is used.</summary>
     private Caller ResolveCaller()
@@ -108,6 +205,14 @@ public sealed class AssistanceService(Database db, string? staffId)
 
         return caller ?? throw new AppException(ErrorCodes.Unauthenticated,
             "The configured staff identity is not recognised.");
+    }
+
+    private Caller RequireRole(Role role)
+    {
+        var caller = ResolveCaller();
+        return caller.Role == role
+            ? caller
+            : throw new AppException(ErrorCodes.Forbidden, $"This action requires the {role} role.");
     }
 
     // ---------------------------------------------------------------- loading rows
@@ -163,6 +268,19 @@ public sealed class AssistanceService(Database db, string? staffId)
 
     // ---------------------------------------------------------------- helpers
 
+    private string Now() => _clock.GetUtcNow().UtcDateTime.ToString("O");
+
+    private static string RequiredText(string? value, string field, int maxLength = int.MaxValue)
+    {
+        var trimmed = Blank(value) ?? throw new AppException(ErrorCodes.Validation, $"{field} is required.");
+        return trimmed.Length <= maxLength
+            ? trimmed
+            : throw new AppException(ErrorCodes.Validation, $"{field} must be at most {maxLength} characters.");
+    }
+
+    private static string? OptionalText(string? value, string field, int maxLength) =>
+        Blank(value) is null ? null : RequiredText(value, field, maxLength);
+
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? tx, string sql,
@@ -178,6 +296,21 @@ public sealed class AssistanceService(Database db, string? staffId)
         }
 
         return command;
+    }
+
+    /// <summary>Runs a write and returns the number of rows changed.</summary>
+    private static int Execute(SqliteConnection connection, SqliteTransaction? tx, string sql,
+                               params (string Name, object? Value)[] parameters)
+    {
+        using var command = Command(connection, tx, sql, parameters);
+        return command.ExecuteNonQuery();
+    }
+
+    private static object? Scalar(SqliteConnection connection, SqliteTransaction? tx, string sql,
+                                  params (string Name, object? Value)[] parameters)
+    {
+        using var command = Command(connection, tx, sql, parameters);
+        return command.ExecuteScalar();
     }
 
     private static List<T> Query<T>(SqliteConnection connection, SqliteTransaction? tx, string sql,

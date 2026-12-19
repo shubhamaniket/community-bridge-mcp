@@ -57,12 +57,25 @@ public abstract class DatabaseTestBase
 /// <summary>Adds helpers for testing the business rules as a given staff member.</summary>
 public abstract class ServiceTestBase : DatabaseTestBase
 {
+    /// <summary>Tests control the time, so "today" never changes in the middle of a test.</summary>
+    protected TestClock Clock = null!;
+
+    [SetUp]
+    public void ResetClock() => Clock = new TestClock();
+
     /// <summary>The service as seen by one fixture identity.</summary>
-    protected AssistanceService As(string? staffId) => new(Db, staffId);
+    protected AssistanceService As(string? staffId) => new(Db, staffId, Clock);
 
     protected static void AssertFails(string expectedCode, Action action)
     {
         var ex = Assert.Throws<AppException>(() => action());
         Assert.That(ex!.Code, Is.EqualTo(expectedCode));
     }
+}
+
+public sealed class TestClock : TimeProvider
+{
+    public DateTimeOffset UtcNow { get; set; } = new(2026, 12, 19, 10, 0, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => UtcNow;
 }

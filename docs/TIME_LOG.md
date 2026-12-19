@@ -8,6 +8,7 @@
 | 2026-12-19 | Step 3: error codes and money (slice 1) | 19:22 | 19:35 | 13 |
 | 2026-12-19 | Step 3: models and database (slice 2) | 22:26 | 22:31 | 5 |
 | 2026-12-19 | Step 4: identity and reads (slice 3) | 22:34 | 22:39 | 5 |
+| 2026-12-19 | Step 4: create requests (slice 4) | 22:42 | 22:46 | 4 |
 
 **Total active time:** TODO
 

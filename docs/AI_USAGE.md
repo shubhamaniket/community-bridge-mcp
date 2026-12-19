@@ -18,7 +18,7 @@
 - **Prompt (excerpt):** "In a single day there should be only one request for that person in single category."
 - **AI suggestion:** Claude's draft allowed two identical requests on the same day. Claude Code raised this as an open question without recommending an answer. After my decision, it proposed the details: rejected requests don't count, days are in UTC, and a unique database index backs up the code check.
 - **What I did:** I decided that duplicates must be refused with an error, then reviewed and accepted those details. This became rule BR-05.
-- **Independent evidence:** `DatabaseTests.SecondRequest_SamePersonPurposeAndDay_IsRefused` passes, and failed when Claude Code temporarily made the index non-unique. TODO: add the business-rule test from slice 4.
+- **Independent evidence:** `CreateRequestTests.SecondRequest_SamePersonPurposeAndDay_IsADuplicate`, `CreateRequestTests.ParallelDuplicates_CreateOnlyOne` and `DatabaseTests.SecondRequest_SamePersonPurposeAndDay_IsRefused` pass. Claude Code also checked that they fail when the matching safeguard is removed: the code check for the first two, the unique index for the third.
 
 ## 3. Debugging or verification: an ignore rule that would have hidden source code
 
