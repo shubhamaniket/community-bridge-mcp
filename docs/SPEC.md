@@ -84,6 +84,7 @@ Approving exactly the available amount is allowed; one cent more is not.
 
 | Field | Rule | Error |
 |---|---|---|
+| any input | required inputs must be present and have the type in the tool's schema | VALIDATION_ERROR |
 | amount | string `^[0-9]{1,7}(\.[0-9]{1,2})?\z`, 0.01 to 10000.00 | VALIDATION_ERROR |
 | purpose | Rent, Utilities, Transportation or Other (case-insensitive input, stored in this form) | VALIDATION_ERROR |
 | participantId, fundId | required; must exist in the caller's nonprofit | VALIDATION_ERROR / NOT_FOUND |
@@ -242,3 +243,4 @@ A fund summary is `{ fundId, name, isActive, allocation, committed, paid, availa
 |---|---|---|
 | 2026-12-19 | Amount pattern accepts only digits 0-9 and no trailing newline (5.3) | Tests showed the original pattern accepted `"300.5\n"` and crashed on non-English digits |
 | 2026-12-19 | `list_requests` returns `NOT_FOUND` for an unknown fund filter (5.3) | An empty list would hide a mistyped fund id |
+| 2026-12-19 | Missing or wrongly typed inputs return `VALIDATION_ERROR` in the normal envelope (5.3) | The SDK's default error had no code or envelope |

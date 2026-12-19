@@ -9,9 +9,17 @@ public sealed class Database(string path)
 
     public bool Exists => File.Exists(Path);
 
-    public SqliteConnection Open()
+    /// <summary>Opens the existing database. Fails if the file is missing; only Reset() creates it.</summary>
+    public SqliteConnection Open() => Open(SqliteOpenMode.ReadWrite);
+
+    private SqliteConnection Open(SqliteOpenMode mode)
     {
-        var connection = new SqliteConnection($"Data Source={Path};Pooling=False");
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path,
+            Mode = mode,
+            Pooling = false,
+        }.ToString());
         connection.Open();
 
         using var pragmas = connection.CreateCommand();
@@ -40,7 +48,7 @@ public sealed class Database(string path)
             }
         }
 
-        using var connection = Open();
+        using var connection = Open(SqliteOpenMode.ReadWriteCreate);
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA journal_mode = WAL;" + SchemaSql + SeedSql;
         command.ExecuteNonQuery();
