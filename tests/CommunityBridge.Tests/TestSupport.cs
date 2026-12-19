@@ -66,6 +66,13 @@ public abstract class ServiceTestBase : DatabaseTestBase
     /// <summary>The service as seen by one fixture identity.</summary>
     protected AssistanceService As(string? staffId) => new(Db, staffId, Clock);
 
+    protected long CreatePending(string amount = "300.00", string participant = "p-cb-001", string fund = "f-cb-housing") =>
+        As("cw-cb-1").CreateRequest(new CreateRequestInput(participant, fund, "Rent", amount)).Request.Id;
+
+    protected FundSummary Fund(string fundId = "f-cb-housing") => As("fin-cb-1").GetFundingSummaries(fundId).Single();
+
+    protected RequestView Request(long id) => As("fin-cb-1").GetRequest(id);
+
     protected static void AssertFails(string expectedCode, Action action)
     {
         var ex = Assert.Throws<AppException>(() => action());

@@ -13,6 +13,7 @@ public sealed class AssistanceService(Database db, string? staffId, TimeProvider
     public static readonly IReadOnlyList<string> Statuses = ["Pending", "Approved", "Rejected", "Paid"];
 
     private const int MaxNotesLength = 500;
+    private const int MaxReasonLength = 500;
     private const int MaxKeyLength = 100;
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -180,6 +181,95 @@ public sealed class AssistanceService(Database db, string? staffId, TimeProvider
         tx.Commit();
         return new CreateRequestResult(created.ToView(), Replayed: false);
     }
+
+    // ---------------------------------------------------------------- approve
+
+    public DecisionResult Approve(long requestId)
+    {
+        var caller = RequireRole(Role.ProgramManager);
+
+        using var connection = db.Open();
+        // BEGIN IMMEDIATE takes the write lock now, so competing approvals wait their turn
+        // instead of reading a balance that is about to change.
+        using var tx = connection.BeginTransaction();
+
+        var request = LoadPendingRequest(connection, tx, caller, requestId);
+        if (!LoadFund(connection, tx, caller, request.FundId).IsActive)
+        {
+            throw new AppException(ErrorCodes.Validation, $"Fund '{request.FundId}' is not active."); // BR-04
+        }
+
+        Decide(connection, tx, caller, requestId, "Approved", reason: null);
+
+        // Check and reserve in ONE statement: the row only changes if the money is available.
+        var reserved = Execute(connection, tx, """
+            UPDATE Funds
+            SET CommittedCents = CommittedCents + @amount
+            WHERE Id = @fund AND NonprofitId = @np
+              AND AllocationCents - CommittedCents - PaidCents >= @amount
+            """,
+            ("@amount", request.AmountCents), ("@fund", request.FundId), ("@np", caller.NonprofitId));
+        if (reserved != 1)
+        {
+            // Leaving without Commit() rolls back the status change above as well.
+            throw new AppException(ErrorCodes.InsufficientFunds,
+                "The fund does not have enough available money for this request.");
+        }
+
+        var result = LoadDecision(connection, tx, caller, request);
+        tx.Commit();
+        return result;
+    }
+
+    // ---------------------------------------------------------------- reject
+
+    public DecisionResult Reject(long requestId, string reason)
+    {
+        var caller = RequireRole(Role.ProgramManager);
+        var cleanReason = RequiredText(reason, "reason", MaxReasonLength);
+
+        using var connection = db.Open();
+        using var tx = connection.BeginTransaction();
+
+        var request = LoadPendingRequest(connection, tx, caller, requestId);
+        Decide(connection, tx, caller, requestId, "Rejected", cleanReason);
+
+        // No fund change: a Pending request never reserved money, so there is nothing to release.
+        var result = LoadDecision(connection, tx, caller, request);
+        tx.Commit();
+        return result;
+    }
+
+    /// <summary>Loads a request that can still be approved or rejected (BR-01).</summary>
+    private static RequestRow LoadPendingRequest(SqliteConnection connection, SqliteTransaction tx, Caller caller, long requestId)
+    {
+        var request = LoadRequest(connection, tx, caller, requestId);
+        return request.Status == "Pending"
+            ? request
+            : throw new AppException(ErrorCodes.InvalidTransition,
+                $"Only Pending requests can be approved or rejected. Current status: {request.Status}.");
+    }
+
+    private void Decide(SqliteConnection connection, SqliteTransaction tx, Caller caller, long requestId,
+                        string newStatus, string? reason)
+    {
+        var changed = Execute(connection, tx, """
+            UPDATE AssistanceRequests
+            SET Status = @status, DecidedBy = @staff, DecidedAt = @now, RejectionReason = @reason
+            WHERE Id = @id AND NonprofitId = @np AND Status = 'Pending'
+            """,
+            ("@status", newStatus), ("@staff", caller.StaffId), ("@now", Now()), ("@reason", reason),
+            ("@id", requestId), ("@np", caller.NonprofitId));
+        if (changed != 1)
+        {
+            throw new AppException(ErrorCodes.InvalidTransition, "The request is no longer Pending.");
+        }
+    }
+
+    /// <summary>The request and fund as they are now, so the caller sees the effect on the money.</summary>
+    private static DecisionResult LoadDecision(SqliteConnection connection, SqliteTransaction tx, Caller caller, RequestRow request) =>
+        new(LoadRequest(connection, tx, caller, request.Id).ToView(),
+            LoadFund(connection, tx, caller, request.FundId));
 
     // ---------------------------------------------------------------- identity and permissions
 

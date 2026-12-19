@@ -127,8 +127,6 @@ public class CreateRequestTests : ServiceTestBase
     [Test, Repeat(5)] // BR-05: submitted by 10 callers at the same moment
     public async Task ParallelDuplicates_CreateOnlyOne()
     {
-        ExecuteSql("DELETE FROM AssistanceRequests");   // Repeat does not re-run the setup
-
         var outcomes = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Task.Run(() =>
         {
             try
