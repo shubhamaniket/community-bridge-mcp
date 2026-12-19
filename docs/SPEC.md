@@ -92,6 +92,7 @@ Approving exactly the available amount is allowed; one cent more is not.
 | reason (reject) | required, ≤ 500 characters | VALIDATION_ERROR |
 | idempotencyKey | optional, ≤ 100 characters, unique per nonprofit | VALIDATION_ERROR |
 | status filter | Pending, Approved, Rejected or Paid | VALIDATION_ERROR |
+| fundId filter | optional; must exist in the caller's nonprofit | NOT_FOUND |
 
 Check order on every action: identity → role → input validation → nonprofit ownership → business rule. The first failure is returned.
 
@@ -240,3 +241,4 @@ A fund summary is `{ fundId, name, isActive, allocation, committed, paid, availa
 | Date | Change | Reason |
 |---|---|---|
 | 2026-12-19 | Amount pattern accepts only digits 0-9 and no trailing newline (5.3) | Tests showed the original pattern accepted `"300.5\n"` and crashed on non-English digits |
+| 2026-12-19 | `list_requests` returns `NOT_FOUND` for an unknown fund filter (5.3) | An empty list would hide a mistyped fund id |

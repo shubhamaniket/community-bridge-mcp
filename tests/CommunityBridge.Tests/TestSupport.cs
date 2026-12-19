@@ -1,3 +1,4 @@
+using CommunityBridge.Core;
 using CommunityBridge.Core.Data;
 
 namespace CommunityBridge.Tests;
@@ -41,5 +42,27 @@ public abstract class DatabaseTestBase
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         return Convert.ToInt64(command.ExecuteScalar());
+    }
+
+    /// <summary>Inserts a request row directly, bypassing the business rules.</summary>
+    protected void InsertRequest(string participant = "p-cb-001", string fund = "f-cb-housing", string purpose = "Rent",
+                                 string status = "Pending", string createdAt = "2026-12-19T10:00:00.0000000Z") =>
+        ExecuteSql($"""
+            INSERT INTO AssistanceRequests
+                (NonprofitId, ParticipantId, FundId, Purpose, AmountCents, Status, CreatedBy, CreatedAt)
+            VALUES ('np-cb', '{participant}', '{fund}', '{purpose}', 30000, '{status}', 'cw-cb-1', '{createdAt}')
+            """);
+}
+
+/// <summary>Adds helpers for testing the business rules as a given staff member.</summary>
+public abstract class ServiceTestBase : DatabaseTestBase
+{
+    /// <summary>The service as seen by one fixture identity.</summary>
+    protected AssistanceService As(string? staffId) => new(Db, staffId);
+
+    protected static void AssertFails(string expectedCode, Action action)
+    {
+        var ex = Assert.Throws<AppException>(() => action());
+        Assert.That(ex!.Code, Is.EqualTo(expectedCode));
     }
 }

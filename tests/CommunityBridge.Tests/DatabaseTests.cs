@@ -75,14 +75,6 @@ public class DatabaseTests : DatabaseTestBase
         AssertRefused(() => ExecuteSql(payment));
     }
 
-    private void InsertRequest(string participant = "p-cb-001", string fund = "f-cb-housing", string purpose = "Rent",
-                               string status = "Pending", string createdAt = "2026-12-19T10:00:00.0000000Z") =>
-        ExecuteSql($"""
-            INSERT INTO AssistanceRequests
-                (NonprofitId, ParticipantId, FundId, Purpose, AmountCents, Status, CreatedBy, CreatedAt)
-            VALUES ('np-cb', '{participant}', '{fund}', '{purpose}', 30000, '{status}', 'cw-cb-1', '{createdAt}')
-            """);
-
     private static void AssertRefused(Action action)
     {
         var ex = Assert.Throws<SqliteException>(() => action());
