@@ -12,6 +12,7 @@
 | 2026-12-19 | Step 4: approve and reject (slice 5) | 22:52 | 22:59 | 7 |
 | 2026-12-19 | Step 4: record payments (slice 6) | 23:01 | 23:10 | 9 |
 | 2026-12-19 | Step 5: MCP server, tools and end-to-end tests (slice 7) | 23:15 | 23:28 | 13 |
+| 2026-12-19 | Step 7: demo client (slice 8) | 23:35 | 23:54 | 19 |
 
 **Total active time:** TODO
 
