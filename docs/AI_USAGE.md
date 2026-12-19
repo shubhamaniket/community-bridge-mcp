@@ -4,13 +4,21 @@
 
 **How AI was used overall:** Claude drafted a build guide containing the specification, implementation and tests. I am working through it step by step with Claude Code, which explains each step and checks the result. TODO: finalise at the end.
 
-## 1. Requirements analysis and specification
+## 1. Requirements analysis and specification: approving against an inactive fund
 
-TODO
+- **Context:** Reviewing the AI-drafted specification, section by section, before committing it.
+- **Prompt (excerpt):** "agree with all decisions, use your inactive fund fix"
+- **AI suggestion:** Claude's draft left this case undefined, and its draft code returned a misleading `INSUFFICIENT_FUNDS`. In review, Claude Code flagged the gap and proposed `VALIDATION_ERROR`.
+- **What I did:** I decided that inactive funds must block approvals with `VALIDATION_ERROR`, and made it an explicit rule in the specification.
+- **Independent evidence:** TODO: add the test name once it exists and passes.
 
-## 2. Implementation planning or coding
+## 2. Implementation planning or coding: blocking duplicate requests
 
-TODO
+- **Context:** Planning how request creation should behave before writing code.
+- **Prompt (excerpt):** "In a single day there should be only one request for that person in single category."
+- **AI suggestion:** Claude's draft allowed two identical requests on the same day. Claude Code raised this as an open question without recommending an answer. After my decision, it proposed the details: rejected requests don't count, days are in UTC, and a unique database index backs up the code check.
+- **What I did:** I decided that duplicates must be refused with an error, then reviewed and accepted those details. This became rule BR-05.
+- **Independent evidence:** TODO: add the test names once they exist and pass.
 
 ## 3. Debugging or verification: an ignore rule that would have hidden source code
 
