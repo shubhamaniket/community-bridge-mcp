@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CommunityBridge.Core/CommunityBridge.Core.csproj" />
+    <Project Path="src/CommunityBridge.Demo/CommunityBridge.Demo.csproj" />
+    <Project Path="src/CommunityBridge.Server/CommunityBridge.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CommunityBridge.Tests/CommunityBridge.Tests.csproj" />
+  </Folder>
+</Solution>

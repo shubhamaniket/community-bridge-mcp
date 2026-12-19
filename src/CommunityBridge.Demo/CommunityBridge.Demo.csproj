@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Builds the server first. It is started as a separate process, not referenced as a library. -->
+    <ProjectReference Include="..\CommunityBridge.Server\CommunityBridge.Server.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\CommunityBridge.Core\CommunityBridge.Core.csproj" />
+  </ItemGroup>  
+</Project>
