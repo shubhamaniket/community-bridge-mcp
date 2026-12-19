@@ -84,7 +84,7 @@ Approving exactly the available amount is allowed; one cent more is not.
 
 | Field | Rule | Error |
 |---|---|---|
-| amount | string `^\d{1,7}(\.\d{1,2})?$`, 0.01 to 10000.00 | VALIDATION_ERROR |
+| amount | string `^[0-9]{1,7}(\.[0-9]{1,2})?\z`, 0.01 to 10000.00 | VALIDATION_ERROR |
 | purpose | Rent, Utilities, Transportation or Other (case-insensitive input, stored in this form) | VALIDATION_ERROR |
 | participantId, fundId | required; must exist in the caller's nonprofit | VALIDATION_ERROR / NOT_FOUND |
 | fund | must be active for new requests and approvals | VALIDATION_ERROR |
@@ -239,4 +239,4 @@ A fund summary is `{ fundId, name, isActive, allocation, committed, paid, availa
 
 | Date | Change | Reason |
 |---|---|---|
-| | | |
+| 2026-12-19 | Amount pattern accepts only digits 0-9 and no trailing newline (5.3) | Tests showed the original pattern accepted `"300.5\n"` and crashed on non-English digits |
